@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Markdown 瀹炴椂棰勮宸ュ叿</title>
+
+<!-- marked.js -->
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js" defer></script>
+
+<!-- Prism.js -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css" />
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/prism.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/plugins/autoloader/prism-autoloader.min.js" defer></script>
+
+<!-- html2canvas + jsPDF for PDF export -->
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
+
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #ffffff;
+    --surface: #f6f8fa;
+    --border: #d0d7de;
+    --text: #1f2328;
+    --text-muted: #656d76;
+    --editor-bg: #0d1117;
+    --editor-text: #e6edf3;
+    --accent: #0969da;
+    --accent-hover: #0550ae;
+    --radius: 6px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+    --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  }
+
+  html, body { height: 100%; }
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* 鈹€鈹€鈹€ Header / Toolbar 鈹€鈹€鈹€ */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 24px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    flex-shrink: 0;
+  }
+
+  header h1 {
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .toolbar {
+    display: flex;
+    gap: 8px;
+  }
+
+  .toolbar button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 16px;
+    font-size: 13px;
+    font-family: inherit;
+    font-weight: 500;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+    white-space: nowrap;
+  }
+
+  .toolbar button:hover { background: #eaeef2; border-color: #afb8c1; }
+  .toolbar button:active { background: #dae0e7; }
+  .toolbar button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .toolbar button.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+  .toolbar button.primary:active { background: #043b74; }
+
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: #1f2328;
+    color: #fff;
+    padding: 10px 22px;
+    border-radius: var(--radius);
+    font-size: 14px;
+    opacity: 0;
+    transition: opacity 0.25s, transform 0.25s;
+    pointer-events: none;
+    z-index: 999;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* 鈹€鈹€鈹€ Main split 鈹€鈹€鈹€ */
+  .split {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .panel + .panel {
+    border-left: 1px solid var(--border);
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 16px;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    flex-shrink: 0;
+  }
+
+  .panel-header .word-count {
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+
+  /* 鈹€鈹€鈹€ Editor 鈹€鈹€鈹€ */
+  .editor-wrap {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .editor-wrap textarea {
+    width: 100%;
+    height: 100%;
+    border: none;
+    outline: none;
+    resize: none;
+    padding: 20px 24px;
+    font-family: var(--mono);
+    font-size: 14px;
+    line-height: 1.6;
+    tab-size: 2;
+    background: var(--editor-bg);
+    color: var(--editor-text);
+  }
+
+  .editor-wrap textarea::placeholder {
+    color: #484f58;
+  }
+
+  /* 鈹€鈹€鈹€ Preview 鈹€鈹€鈹€ */
+  .preview-wrap {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px 32px;
+    background: var(--bg);
+  }
+
+  .preview-wrap h1, .preview-wrap h2, .preview-wrap h3,
+  .preview-wrap h4, .preview-wrap h5, .preview-wrap h6 {
+    margin-top: 24px;
+    margin-bottom: 16px;
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+  }
+  .preview-wrap h1 { font-size: 2em; border-bottom: 1px solid #d0d7de; padding-bottom: 8px; }
+  .preview-wrap h2 { font-size: 1.5em; border-bottom: 1px solid #d0d7de; padding-bottom: 6px; }
+  .preview-wrap h3 { font-size: 1.25em; }
+  .preview-wrap h4 { font-size: 1em; }
+
+  .preview-wrap p {
+    margin-top: 0;
+    margin-bottom: 16px;
+    line-height: 1.6;
+  }
+
+  .preview-wrap a {
+    color: var(--accent);
+    text-decoration: none;
+  }
+  .preview-wrap a:hover { text-decoration: underline; }
+
+  .preview-wrap ul, .preview-wrap ol {
+    margin-bottom: 16px;
+    padding-left: 2em;
+  }
+  .preview-wrap li { margin-top: 4px; }
+
+  .preview-wrap blockquote {
+    margin: 0 0 16px;
+    padding: 0 1em;
+    color: var(--text-muted);
+    border-left: 4px solid #d0d7de;
+  }
+
+  .preview-wrap pre {
+    margin-bottom: 16px;
+    border-radius: var(--radius);
+    font-size: 13px;
+    line-height: 1.45;
+    overflow-x: auto;
+  }
+
+  .preview-wrap pre code {
+    background: transparent;
+    padding: 0;
+    font-family: var(--mono);
+  }
+
+  .preview-wrap code:not(pre code) {
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: #afb8c133;
+    font-size: 0.92em;
+    font-family: var(--mono);
+  }
+
+  .preview-wrap hr {
+    height: 1px;
+    margin: 24px 0;
+    border: 0;
+    background: #d0d7de;
+  }
+
+  .preview-wrap table {
+    border-collapse: collapse;
+    width: 100%;
+    margin-bottom: 16px;
+    display: block;
+    overflow-x: auto;
+  }
+  .preview-wrap table th, .preview-wrap table td {
+    padding: 8px 12px;
+    border: 1px solid #d0d7de;
+    text-align: left;
+  }
+  .preview-wrap table th {
+    background: var(--surface);
+    font-weight: 600;
+  }
+
+  .preview-wrap img {
+    max-width: 100%;
+    border-radius: var(--radius);
+  }
+
+  .preview-wrap input[type="checkbox"] {
+    margin-right: 6px;
+  }
+
+  /* 鈹€鈹€鈹€ Responsive 鈹€鈹€鈹€ */
+  @media (max-width: 768px) {
+    .split { flex-direction: column; }
+    .panel + .panel { border-left: none; border-top: 1px solid var(--border); }
+    header { flex-wrap: wrap; gap: 8px; }
+    header h1 { font-size: 16px; }
+    .toolbar button { font-size: 12px; padding: 6px 12px; }
+    .preview-wrap { padding: 16px 20px; }
+    .editor-wrap textarea { padding: 16px 20px; }
+  }
+
+  /* 鈹€鈹€鈹€ Print / PDF 鈹€鈹€鈹€ */
+  @media print {
+    header, .editor-wrap, .panel-header { display: none !important; }
+    .split { display: block !important; }
+    .panel + .panel { border-left: none !important; }
+    .preview-wrap { padding: 0 !important; overflow: visible !important; }
+    .preview-wrap pre { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+
+<!-- 鈹€鈹€鈹€ Header 鈹€鈹€鈹€ -->
+<header>
+  <h1>馃摑 Markdown 瀹炴椂棰勮</h1>
+  <div class="toolbar">
+    <button id="copyBtn" onclick="copyHTML()">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 3h6.5L12 5.5V12.5H3V3Z" stroke="currentColor" stroke-width="1.4"/><path d="M5 5.5h4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M5 8h5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M5 10.5h3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+      澶嶅埗 HTML
+    </button>
+    <button class="primary" id="pdfBtn" onclick="exportPDF()">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 2h12v12H2V2Z" stroke="currentColor" stroke-width="1.4"/><path d="M5 9h6l-3 3.5L5 9Z" fill="currentColor"/></svg>
+      瀵煎嚭 PDF
+    </button>
+  </div>
+</header>
+
+<!-- 鈹€鈹€鈹€ Split panels 鈹€鈹€鈹€ -->
+<div class="split">
+  <!-- Left: Editor -->
+  <div class="panel">
+    <div class="panel-header">
+      <span>Markdown</span>
+      <span class="word-count" id="wordCount">0 瀛?/span>
+    </div>
+    <div class="editor-wrap">
+      <textarea id="editor" placeholder="鍦ㄦ杈撳叆 Markdown鈥?#10;&#10;鏀寔锛?#10;- 鏍囬銆佸垪琛ㄣ€佽〃鏍?#10;- **绮椾綋**銆?鏂滀綋*銆乣琛屽唴浠ｇ爜`&#10;- ```浠ｇ爜鍧梎``&#10;- 鍥剧墖銆侀摼鎺ャ€佸紩鐢?#10;- 浠诲姟鍒楄〃銆丟ithub 椋庢牸 Markdown"># 娆㈣繋浣跨敤 Markdown 瀹炴椂棰勮 馃帀
+
+杩欐槸涓€涓?**瀹炴椂棰勮** 宸ュ叿锛屽乏渚х紪鍐?Markdown锛屽彸渚у嵆鏃舵煡鐪嬫覆鏌撴晥鏋溿€?
+## 蹇€熺ず渚?
+### 浠ｇ爜鍧楋紙鑷姩楂樹寒锛?
+\`\`\`javascript
+function greet(name) {
+  return \`浣犲ソ锛孿${name}锛乗`;
+}
+console.log(greet("Markdown"));
+\`\`\`
+
+### 浠诲姟鍒楄〃
+- [x] 瀹炴椂棰勮
+- [x] 浠ｇ爜楂樹寒
+- [ ] 鎺ュ叆 AI
+
+### 琛ㄦ牸
+| 鍔熻兘       | 鐘舵€?|
+| ---------- | ---- |
+| 澶嶅埗 HTML  | 鉁?  |
+| 瀵煎嚭 PDF   | 鉁?  |
+| 璇硶楂樹寒   | 鉁?  |
+
+> 馃挕 璇曡瘯淇敼宸︿晶鍐呭锛屽彸渚т細鍗虫椂鏇存柊锛?/textarea>
+    </div>
+  </div>
+
+  <!-- Right: Preview -->
+  <div class="panel">
+    <div class="panel-header">
+      <span>棰勮</span>
+      <span class="word-count" id="previewTime">鍗虫椂</span>
+    </div>
+    <div class="preview-wrap" id="preview"></div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+  const editor = document.getElementById('editor');
+  const preview = document.getElementById('preview');
+  const wordCount = document.getElementById('wordCount');
+
+  /* 鈹€鈹€鈹€ Render 鈹€鈹€鈹€ */
+  function render() {
+    const md = editor.value;
+
+    // word count
+    const raw = md.replace(/\s+/g, '');
+    wordCount.textContent = raw.length + ' 瀛?;
+
+    // configure marked
+    marked.setOptions({
+      breaks: true,
+      gfm: true,
+    });
+
+    const html = marked.parse(md);
+    preview.innerHTML = html;
+
+    // highlight code blocks
+    if (typeof Prism !== 'undefined') {
+      preview.querySelectorAll('pre code').forEach(block => {
+        Prism.highlightElement(block);
+      });
+    }
+  }
+
+  /* 鈹€鈹€鈹€ Debounce 鈹€鈹€鈹€ */
+  let timer;
+  editor.addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = setTimeout(render, 80);
+  });
+
+  /* 鈹€鈹€鈹€ Show toast 鈹€鈹€鈹€ */
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(el._hide);
+    el._hide = setTimeout(() => el.classList.remove('show'), 2000);
+  }
+
+  /* 鈹€鈹€鈹€ Copy HTML 鈹€鈹€鈹€ */
+  function copyHTML() {
+    const html = preview.innerHTML;
+    navigator.clipboard.writeText(html).then(() => {
+      showToast('鉁?HTML 宸插鍒跺埌鍓创鏉?);
+    }).catch(() => {
+      // Fallback
+      const ta = document.createElement('textarea');
+      ta.value = html;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('鉁?HTML 宸插鍒跺埌鍓创鏉?);
+    });
+  }
+
+  /* 鈹€鈹€鈹€ Export PDF 鈹€鈹€鈹€ */
+  function exportPDF() {
+    const btn = document.getElementById('pdfBtn');
+    const orig = btn.textContent;
+    btn.textContent = '鈴?鐢熸垚涓€?;
+    btn.disabled = true;
+
+    // Temporarily hide toolbar, header, editor panel for clean capture
+    const wrap = preview.cloneNode(true);
+    wrap.style.cssText = 'padding: 40px; background: #fff; color: #1f2328;';
+    wrap.classList.remove('preview-wrap');
+    wrap.querySelectorAll('pre code').forEach(block => {
+      block.style.whiteSpace = 'pre-wrap';
+    });
+
+    // Render off-screen and capture
+    const container = document.createElement('div');
+    container.style.cssText = 'position: fixed; left: -9999px; top: 0; width: 800px; background: #fff;';
+    container.appendChild(wrap);
+    document.body.appendChild(container);
+
+    const style = document.createElement('style');
+    style.textContent = `
+      * { box-sizing: border-box; }
+      body { font-family: ${getComputedStyle(document.body).fontFamily}; }
+      h1, h2, h3 { margin-top: 24px; margin-bottom: 16px; }
+      p { margin-bottom: 16px; line-height: 1.6; }
+      pre { background: #0d1117 !important; border-radius: 6px; padding: 16px; overflow-x: auto; }
+      code { font-family: ${getComputedStyle(document.body).fontFamily}; }
+      img { max-width: 100%; }
+      table { border-collapse: collapse; width: 100%; margin-bottom: 16px; }
+      th, td { border: 1px solid #d0d7de; padding: 8px 12px; text-align: left; }
+      th { background: #f6f8fa; }
+      blockquote { border-left: 4px solid #d0d7de; padding-left: 16px; color: #656d76; margin: 0 0 16px; }
+      hr { border: 0; height: 1px; background: #d0d7de; margin: 24px 0; }
+    `;
+    container.appendChild(style);
+
+    html2canvas(wrap, {
+      scale: 2,
+      backgroundColor: '#ffffff',
+      logging: false,
+      width: 800,
+    }).then(canvas => {
+      const imgData = canvas.toDataURL('image/png');
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF('p', 'mm', 'a4');
+      const pdfW = 210;
+      const pdfH = 297;
+      const margin = 15;
+      const usableW = pdfW - margin * 2;
+      const usableH = pdfH - margin * 2;
+
+      const imgW = usableW;
+      const imgH = (canvas.height / canvas.width) * imgW;
+
+      let posY = margin;
+
+      // page 1
+      let remainingH = imgH;
+      let srcY = 0;
+      const pageH = usableH;
+
+      if (remainingH <= pageH) {
+        pdf.addImage(imgData, 'PNG', margin, posY, imgW, imgH);
+      } else {
+        // multi-page
+        const sliceH = (pageH / imgH) * canvas.height;
+        let offsetY = 0;
+        let page = 0;
+
+        while (offsetY < canvas.height) {
+          if (page > 0) pdf.addPage();
+          const curSliceH = Math.min(sliceH, canvas.height - offsetY);
+          const sliceCanvas = document.createElement('canvas');
+          sliceCanvas.width = canvas.width;
+          sliceCanvas.height = curSliceH;
+          const ctx = sliceCanvas.getContext('2d');
+          ctx.drawImage(canvas, 0, offsetY, canvas.width, curSliceH, 0, 0, canvas.width, curSliceH);
+          const sliceData = sliceCanvas.toDataURL('image/png');
+          const sliceImgH = (curSliceH / canvas.width) * imgW;
+          pdf.addImage(sliceData, 'PNG', margin, margin, imgW, sliceImgH);
+          offsetY += curSliceH;
+          page++;
+        }
+      }
+
+      pdf.save('markdown-export.pdf');
+      document.body.removeChild(container);
+      btn.textContent = orig;
+      btn.disabled = false;
+      showToast('鉁?PDF 宸插鍑?);
+    }).catch(err => {
+      document.body.removeChild(container);
+      btn.textContent = orig;
+      btn.disabled = false;
+      showToast('鉂?PDF 瀵煎嚭澶辫触: ' + err.message);
+    });
+  }
+
+  /* 鈹€鈹€鈹€ Initial render 鈹€鈹€鈹€ */
+  document.addEventListener('DOMContentLoaded', render);
+</script>
+</body>
+</html>
